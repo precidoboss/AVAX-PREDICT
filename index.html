@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Avax Predict</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Tone.js for sound -->
+    <script src="https://cdn.jsdelivr.net/npm/tone@14.8.49/build/Tone.js"></script>
+    <!-- Load Lucide Icons for visual elements -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Configure Tailwind to use Inter font and apply casino theme colors */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+
+        :root {
+            --color-primary: #FF4757; /* Bright Red/Pink */
+            --color-secondary: #FFD32A; /* Bright Yellow/Gold */
+            --color-background: #1e272e; /* Deep Charcoal Blue */
+            --color-text: #ecf0f1; /* Light Text */
+            --color-accent: #2ecc71; /* Green for Wins/Connect */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--color-background);
+            color: var(--color-text);
+            overflow-x: hidden;
+        }
+
+        /* --- Casino Background Animation --- */
+        .casino-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 200%; /* Double width to accommodate smooth wrapping animation */
+            height: 200%; /* Double height */
+            z-index: -10;
+            opacity: 0.1;
+            background-image:
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cpath fill='%23ffd32a' d='M50 0 L100 50 L50 100 L0 50 Z' opacity='0.3'/%3E%3Ccircle fill='%23ff4757' cx='25' cy='25' r='10' opacity='0.3'/%3E%3Ccircle fill='%232ecc71' cx='75' cy='75' r='10' opacity='0.3'/%3E%3C/svg%3E");
+            background-size: 100px 100px;
+            animation: moveBg 120s linear infinite;
+        }
+
+        @keyframes moveBg {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(-50%, -50%); }
+        }
+
+        /* --- Custom UI Components --- */
+        .btn-connect {
+            background: linear-gradient(135deg, var(--color-accent), #1abc9c);
+            box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4);
+            transition: all 0.3s ease;
+        }
+        .btn-connect:hover {
+            box-shadow: 0 6px 20px rgba(46, 204, 113, 0.6);
+            transform: translateY(-2px);
+        }
+
+        .card-casino {
+            background-color: rgba(30, 39, 46, 0.85); /* Slightly transparent background */
+            backdrop-filter: blur(5px);
+            border: 2px solid var(--color-primary);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            transition: transform 0.3s ease;
+        }
+        .card-casino:hover {
+            transform: translateY(-4px);
+        }
+
+        /* --- Hamburger Menu Styling --- */
+        .hamburger-menu {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 50;
+        }
+        .menu-items {
+            transform: translateX(100%);
+            transition: transform 0.3s ease-in-out;
+            box-shadow: -5px 0 15px rgba(0, 0, 0, 0.7);
+        }
+        .menu-items.open {
+            transform: translateX(0);
+        }
+
+        /* --- Prediction Ticket Design --- */
+        .prediction-ticket {
+            background: linear-gradient(145deg, rgba(255, 71, 87, 0.95), rgba(255, 211, 42, 0.7));
+            border-radius: 1rem;
+            padding: 2rem;
+            position: relative;
+            overflow: hidden;
+            border: 3px dashed var(--color-background);
+        }
+
+        /* --- Percentage Slider Animation (Improved) --- */
+        #prediction-range {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #d3d3d3;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity .2s;
+            border-radius: 4px;
+        }
+        #prediction-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--color-secondary);
+            cursor: pointer;
+            box-shadow: 0 0 5px var(--color-secondary);
+            transition: background 0.2s, transform 0.1s;
+        }
+        #prediction-range::-webkit-slider-thumb:active {
+            transform: scale(1.2);
+        }
+
+        /* --- Coming Soon Popup Animation --- */
+        .popup-animate {
+            animation: bounceIn 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        }
+
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.1); opacity: 1; }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); }
+        }
+
+    </style>
+</head>
+<body class="min-h-screen">
+    <!-- Casino Animated Background -->
+    <div class="casino-bg"></div>
+
+    <!-- Main Content Container -->
+    <div class="p-4 sm:p-8 max-w-4xl mx-auto">
+        
+        <!-- Header & Wallet -->
+        <header class="flex justify-between items-center py-4 relative z-20">
+            <h1 class="text-3xl font-extrabold text-white tracking-wider animate-pulse" style="text-shadow: 0 0 5px var(--color-primary);">AVAX PREDICT</h1>
+            <div id="wallet-info" class="flex items-center space-x-2">
+                <span id="account-display" class="text-sm font-medium text-gray-300 hidden sm:block">Not Connected</span>
+                <button onclick="connectWallet()" id="connect-btn" class="btn-connect text-white font-bold py-2 px-4 rounded-full text-sm">
+                    Connect Wallet
+                </button>
+            </div>
+        </header>
+
+        <!-- Hamburger Menu Button -->
+        <button id="menu-toggle" class="hamburger-menu p-3 bg-gray-800 rounded-full focus:outline-none ring-2 ring-white hover:ring-yellow-400" aria-label="Toggle Menu">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+        </button>
+
+        <!-- Navigation Menu (Off-Canvas) -->
+        <nav id="menu-items" class="menu-items fixed top-0 right-0 h-full w-64 bg-gray-900/95 p-6 z-40 flex flex-col pt-20">
+            <h2 class="text-xl font-bold mb-6 text-white border-b border-gray-700 pb-2">Navigation</h2>
+            <button class="nav-link text-left text-lg py-3 px-4 rounded-lg hover:bg-gray-700 transition duration-150" data-page="dashboard">
+                <i data-lucide="layout-dashboard" class="w-5 h-5 inline-block mr-3"></i> Dashboard
+            </button>
+            <button class="nav-link text-left text-lg py-3 px-4 rounded-lg hover:bg-gray-700 transition duration-150" data-page="prediction">
+                <i data-lucide="zap" class="w-5 h-5 inline-block mr-3"></i> Prediction
+            </button>
+            <button class="nav-link text-left text-lg py-3 px-4 rounded-lg hover:bg-gray-700 transition duration-150" data-page="portfolio">
+                <i data-lucide="wallet" class="w-5 h-5 inline-block mr-3"></i> Portfolio
+            </button>
+            <button class="nav-link text-left text-lg py-3 px-4 rounded-lg hover:bg-gray-700 transition duration-150" data-page="settings">
+                <i data-lucide="settings" class="w-5 h-5 inline-block mr-3"></i> Settings
+            </button>
+            <button class="nav-link text-left text-lg py-3 px-4 rounded-lg hover:bg-gray-700 transition duration-150" data-page="about">
+                <i data-lucide="info" class="w-5 h-5 inline-block mr-3"></i> About
+            </button>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="mt-8 z-10 relative min-h-[70vh]">
+
+            <!-- Dashboard Page -->
+            <section id="page-dashboard" class="page-content hidden">
+                <h2 class="text-4xl font-extrabold mb-6 text-yellow-400">Dashboard</h2>
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="card-casino p-6 rounded-xl">
+                        <h3 class="text-2xl font-bold mb-4 text-white">Total Treasury</h3>
+                        <p class="text-5xl font-extrabold text-green-400">$1,234,567 AVAX</p>
+                        <p class="mt-4 text-sm text-gray-400">Made up of all lost bets. Available for payout.</p>
+                        <div class="mt-4 p-3 bg-gray-700 rounded-lg text-center text-sm font-medium text-yellow-300">
+                            Treasury Tracking is Coming Soon!
+                        </div>
+                    </div>
+                    <div class="card-casino p-6 rounded-xl">
+                        <h3 class="text-2xl font-bold mb-4 text-white">Quick Stats</h3>
+                        <ul class="space-y-3">
+                            <li class="flex justify-between items-center text-lg"><span class="text-gray-400">Active Gamblers:</span> <span class="text-primary font-bold">420</span></li>
+                            <li class="flex justify-between items-center text-lg"><span class="text-gray-400">24H Volume:</span> <span class="text-green-400 font-bold">$42,000</span></li>
+                            <li class="flex justify-between items-center text-lg"><span class="text-gray-400">Your Lifetime Wins:</span> <span class="text-secondary font-bold">0</span></li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Prediction Page -->
+            <section id="page-prediction" class="page-content">
+                <h2 class="text-4xl font-extrabold mb-6 text-yellow-400">Prediction Terminal</h2>
+                <p class="text-red-400 font-bold mb-6 p-3 bg-red-900/50 rounded-lg">
+                    Prediction functionality is currently a prototype. All bets are simulated (Coming Soon).
+                </p>
+
+                <div class="grid lg:grid-cols-2 gap-6">
+                    <!-- Prediction Ticket UI -->
+                    <div class="prediction-ticket p-6 rounded-xl shadow-2xl">
+                        <h3 class="text-3xl font-extrabold mb-6 text-white text-center">CREATE YOUR BET</h3>
+
+                        <!-- Coin Selection -->
+                        <div class="mb-5">
+                            <label class="block text-sm font-medium mb-2 text-white flex items-center"><i data-lucide="coin" class="w-4 h-4 mr-2"></i> Coin to Predict</label>
+                            <select id="meme-coin-select" class="w-full p-3 rounded-lg bg-gray-900/80 border-2 border-primary text-lg text-white font-bold transition duration-200 focus:ring-2 focus:ring-secondary">
+                                <!-- Populated by JS -->
+                            </select>
+                        </div>
+
+                        <!-- Payment Coin Selection -->
+                        <div class="mb-5">
+                            <label class="block text-sm font-medium mb-2 text-white flex items-center"><i data-lucide="banknote" class="w-4 h-4 mr-2"></i> Pay With</label>
+                            <select id="payment-coin-select" class="w-full p-3 rounded-lg bg-gray-900/80 border-2 border-secondary text-base text-gray-300">
+                                <!-- Populated by JS -->
+                            </select>
+                        </div>
+
+                        <!-- Amount Input -->
+                        <div class="mb-5">
+                            <label class="block text-sm font-medium mb-2 text-white flex items-center"><i data-lucide="hand" class="w-4 h-4 mr-2"></i> Amount to Bet</label>
+                            <input type="number" value="10" min="1" class="w-full p-3 rounded-lg bg-gray-900/80 border-2 border-primary text-lg text-white font-bold" placeholder="Amount">
+                        </div>
+
+                        <!-- Target Percentage Slider -->
+                        <div class="mb-8">
+                            <label class="block text-sm font-medium mb-3 text-white flex justify-between items-center">
+                                <span><i data-lucide="trending-up" class="w-4 h-4 inline-block mr-2"></i> Target Market Cap Change:</span>
+                                <span id="percent-value" class="text-2xl font-extrabold text-secondary">-10%</span>
+                            </label>
+                            <input type="range" id="prediction-range" min="-100" max="100" value="-10" step="1" oninput="updateRangeLabel(this.value)">
+                        </div>
+
+                        <!-- Time Duration -->
+                        <div class="mb-8">
+                            <label class="block text-sm font-medium mb-3 text-white flex items-center"><i data-lucide="clock" class="w-4 h-4 mr-2"></i> Prediction Duration</label>
+                            <div class="flex justify-around space-x-3">
+                                <button class="time-btn bg-gray-700 text-white font-bold py-3 rounded-full flex-1 transition duration-200 ring-2 ring-transparent" data-time="10">10s (High Reward)</button>
+                                <button class="time-btn bg-primary text-white font-bold py-3 rounded-full flex-1 transition duration-200 ring-4 ring-secondary" data-time="20">20s (Active)</button>
+                                <button class="time-btn bg-gray-700 text-white font-bold py-3 rounded-full flex-1 transition duration-200 ring-2 ring-transparent" data-time="30">30s (Low Risk)</button>
+                            </div>
+                        </div>
+
+                        <!-- Predict Button -->
+                        <button onclick="showComingSoonPopup()" class="w-full text-2xl font-extrabold py-4 rounded-full text-black transition duration-300" style="background: var(--color-secondary); box-shadow: 0 8px 0 #c2a121; transform: translateY(-4px);">
+                            PREDICT
+                        </button>
+                        <p class="text-center text-sm mt-3 text-white/70">Win multiplier based on chosen time.</p>
+                    </div>
+
+                    <!-- Coin Chart & Info (Coming Soon) -->
+                    <div class="card-casino p-6 rounded-xl flex flex-col justify-center items-center text-center">
+                        <h3 class="text-3xl font-extrabold mb-4 text-white">COIN LIVE CHART</h3>
+                        <i data-lucide="line-chart" class="w-20 h-20 text-primary mb-4 animate-bounce"></i>
+                        <p class="text-xl font-bold text-gray-300">Live Price Feed & Chart Integration</p>
+                        <p class="mt-2 text-sm text-gray-400">
+                            Real-time AVAX data fetching is coming soon to give you the edge!
+                        </p>
+                        <div class="mt-4 p-3 bg-gray-700 rounded-lg text-center text-sm font-medium text-yellow-300">
+                            Chart & Price Coming Soon
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Portfolio Page -->
+            <section id="page-portfolio" class="page-content hidden">
+                <h2 class="text-4xl font-extrabold mb-6 text-yellow-400">My Gambling History</h2>
+                <div class="card-casino p-6 rounded-xl">
+                    <h3 class="text-2xl font-bold mb-4 text-white">Prediction History</h3>
+                    <p class="text-lg text-gray-300">Track your wins, losses, and total P&L here.</p>
+                    <div class="mt-8 p-6 bg-gray-700 rounded-lg text-center text-xl font-bold text-primary border-4 border-primary/50 shadow-lg">
+                        History Tracking is Coming Soon!
+                    </div>
+                </div>
+                <div class="card-casino p-6 rounded-xl mt-6">
+                    <h3 class="text-2xl font-bold mb-4 text-white">Wallet Balances</h3>
+                    <ul class="space-y-2 text-lg text-gray-300">
+                        <li>USDC: 0.00</li>
+                        <li>AVAX: 0.00</li>
+                        <li>KET: 0.00</li>
+                    </ul>
+                    <p class="mt-4 text-sm text-gray-500">Connect your wallet to see your real balances.</p>
+                </div>
+            </section>
+
+            <!-- Settings Page -->
+            <section id="page-settings" class="page-content hidden">
+                <h2 class="text-4xl font-extrabold mb-6 text-yellow-400">Settings & Preferences</h2>
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="card-casino p-6 rounded-xl">
+                        <h3 class="text-2xl font-bold mb-4 text-white">DApp Configuration</h3>
+                        <div class="space-y-4">
+                            <label class="flex items-center justify-between text-lg">
+                                Dark Mode (Default)
+                                <span class="text-gray-400">Fixed</span>
+                            </label>
+                            <label class="flex items-center justify-between text-lg">
+                                Enable Animations
+                                <input type="checkbox" checked class="form-checkbox h-5 w-5 text-primary rounded" onclick="playClickSound()">
+                            </label>
+                            <label class="flex items-center justify-between text-lg">
+                                Show Confirmation Popups
+                                <input type="checkbox" checked class="form-checkbox h-5 w-5 text-primary rounded" onclick="playClickSound()">
+                            </label>
+                        </div>
+                    </div>
+                    <div class="card-casino p-6 rounded-xl">
+                        <h3 class="text-2xl font-bold mb-4 text-white">Sound Control</h3>
+                        <div class="space-y-4">
+                            <label class="flex items-center justify-between text-lg">
+                                Background Music
+                                <button id="music-toggle-btn" class="bg-primary hover:bg-red-600 text-white font-bold py-1 px-3 rounded-full text-sm">Play</button>
+                            </label>
+                            <label class="flex items-center justify-between text-lg">
+                                SFX Volume
+                                <input type="range" min="0" max="1" value="0.5" step="0.1" id="sfx-volume-slider" oninput="updateSFXVolume(this.value)" class="w-1/2">
+                            </label>
+                            <label class="flex items-center justify-between text-lg">
+                                Notification Alerts
+                                <input type="checkbox" checked class="form-checkbox h-5 w-5 text-primary rounded" onclick="playClickSound()">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- About Page -->
+            <section id="page-about" class="page-content hidden">
+                <h2 class="text-4xl font-extrabold mb-6 text-yellow-400">About Avax Predict</h2>
+                <div class="card-casino p-6 rounded-xl">
+                    <h3 class="text-2xl font-bold mb-4 text-white">Decentralized Prediction Market</h3>
+                    <p class="text-gray-300 space-y-4">
+                        <p>Avax Predict is designed to be a decentralized prediction application built on the Avalanche (AVAX) C-Chain. Our goal is to offer a fast, low-fee platform for users to bet on the short-term volatility of trending meme coins.</p>
+                        <p class="font-bold text-red-300">Disclaimer: This interface is a **frontend prototype only**. There is currently no smart contract or real backend logic implemented. All interactions are simulated.</p>
+                        <p>The core mechanism involves predicting whether a coin's market capitalization will be higher or lower than a set percentage target within a short timeframe (10, 20, or 30 seconds). The treasury consists of lost bets, ensuring transparent payouts.</p>
+                        <p>We aim to support popular AVAX tokens, including stablecoins (USDC, USDT) and high-volatility assets for payment options, while restricting predictions to the most active meme coins in the ecosystem.</p>
+                    </p>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Message Box for Wallet/Errors -->
+        <div id="message-box" class="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-gray-900 p-4 rounded-lg shadow-lg hidden z-50 transition duration-300 w-11/12 max-w-md border-2 border-green-500">
+            <p id="message-text" class="text-white text-center font-medium"></p>
+        </div>
+
+        <!-- Coming Soon Popup -->
+        <div id="popup-coming-soon" class="fixed inset-0 bg-black/70 flex justify-center items-center z-50 hidden">
+            <div class="popup-animate bg-primary p-10 rounded-2xl text-center shadow-2xl border-4 border-secondary max-w-sm w-11/12">
+                <i data-lucide="gavel" class="w-16 h-16 text-white mx-auto mb-4 animate-wiggle"></i>
+                <h3 class="text-3xl font-extrabold text-white mb-2">CALM DOWN GAMBLER!</h3>
+                <p class="text-xl font-medium text-yellow-200">The prediction mechanism is coming soon.</p>
+                <button onclick="hideComingSoonPopup()" class="mt-6 bg-secondary text-black font-bold py-2 px-6 rounded-full hover:bg-yellow-300 transition duration-200">Got it!</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Configuration & Global State ---
+        const MEME_COINS = [
+            'COQ', 'KIMBO', 'NOCHILL', 'KET', 'BANDS', 'ARENA', 'GUN', 'BLAZE', 'LAMBO', 'WOLFI'
+        ];
+        const PAYMENT_TOKENS = [
+            'USDC', 'USDT', 'AVAX', 'KET', 'BLUB', 'WINK', 'JUICY', 'PHAROAH', 'HERESY'
+        ];
+
+        let currentAccount = null;
+        let currentPage = 'prediction'; // Default page
+
+        // Tone.js instances
+        let sfxVolume = 0.5;
+        let clickSynth = new Tone.MembraneSynth().toDestination();
+        clickSynth.volume.value = -10; // quieter SFX
+        let backgroundMusic; // Initialized later
+        let isMusicPlaying = false;
+
+        // --- Utility Functions ---
+
+        /** Displays a temporary message box for feedback or errors. */
+        function displayMessage(message, isError = false) {
+            const box = document.getElementById('message-box');
+            const text = document.getElementById('message-text');
+
+            text.textContent = message;
+            box.classList.remove('hidden');
+            box.style.borderColor = isError ? 'var(--color-primary)' : 'var(--color-accent)';
+            box.style.backgroundColor = isError ? 'rgba(176, 26, 43, 0.9)' : 'rgba(46, 204, 113, 0.9)';
+
+            setTimeout(() => {
+                box.classList.add('hidden');
+            }, 4000);
+        }
+
+        /** Plays a simple click sound effect. */
+        function playClickSound() {
+            clickSynth.triggerAttackRelease("C4", "8n");
+        }
+        
+        /** Updates the SFX volume based on the slider input. */
+        function updateSFXVolume(volume) {
+            sfxVolume = parseFloat(volume);
+            // Adjust volume for the click synth based on the slider value (logarithmic adjustment)
+            clickSynth.volume.value = Math.log10(sfxVolume) * 20; 
+            if(sfxVolume === 0) clickSynth.volume.value = -100; // Mute if 0
+        }
+
+        /** Initializes Tone.js for background music (simple lo-fi casino loop) */
+        function initBackgroundMusic() {
+            // A simple lo-fi synth for background music
+            const synth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "square" },
+                envelope: {
+                    attack: 0.005,
+                    decay: 0.1,
+                    sustain: 0.3,
+                    release: 1
+                }
+            }).toDestination();
+            synth.volume.value = -20; // Keep it low in the background
+
+            // Simple 4-chord loop (C major 7, F major 7, G dominant 7, C major 7)
+            const sequence = new Tone.Sequence((time, note) => {
+                synth.triggerAttackRelease(note, "2m", time);
+            }, [
+                ["C4", "E4", "G4", "B4"],  // Cmaj7
+                ["F4", "A4", "C5", "E5"],  // Fmaj7
+                ["G4", "B4", "D5", "F5"],  // G7
+                ["C4", "E4", "G4", "B4"],  // Cmaj7
+            ], "2m").start(0);
+
+            // Set the transport to loop
+            Tone.Transport.loop = true;
+            Tone.Transport.loopEnd = '8m'; // Loop every 8 measures
+
+            backgroundMusic = sequence;
+        }
+
+        /** Toggles the background music on and off. */
+        function toggleMusic() {
+            const btn = document.getElementById('music-toggle-btn');
+            playClickSound();
+            if (!backgroundMusic) initBackgroundMusic();
+            
+            if (isMusicPlaying) {
+                Tone.Transport.stop();
+                btn.textContent = 'Play';
+            } else {
+                Tone.start();
+                Tone.Transport.start();
+                btn.textContent = 'Pause';
+            }
+            isMusicPlaying = !isMusicPlaying;
+        }
+
+
+        // --- Wallet Logic (User provided) ---
+
+        /** Updates the UI based on connection status. */
+        function updateUI(account, chainId) {
+            const display = document.getElementById('account-display');
+            const btn = document.getElementById('connect-btn');
+            
+            currentAccount = account;
+            if (account) {
+                // Shorten account for display
+                const shortenedAccount = `${account.substring(0, 6)}...${account.substring(account.length - 4)}`;
+                display.textContent = `AVAX Connected: ${shortenedAccount} (Chain: ${chainId})`;
+                btn.textContent = 'Disconnect';
+                btn.onclick = disconnectWallet;
+                btn.classList.remove('btn-connect');
+                btn.classList.add('bg-red-500', 'hover:bg-red-600', 'shadow-red-900');
+                display.classList.remove('hidden');
+                displayMessage(`Wallet Connected to Chain ID: ${chainId}`, false);
+            } else {
+                display.textContent = 'Not Connected';
+                btn.textContent = 'Connect Wallet';
+                btn.onclick = connectWallet;
+                btn.classList.add('btn-connect');
+                btn.classList.remove('bg-red-500', 'hover:bg-red-600', 'shadow-red-900');
+                display.classList.add('hidden');
+            }
+        }
+
+        /** Connects the wallet using the standard window.ethereum injection. */
+        const connectWallet = async () => {
+            playClickSound();
+            if (typeof window.ethereum === 'undefined') {
+                displayMessage("Error: MetaMask or Trust Wallet not detected. Please install a Web3 wallet.", true);
+                return;
+            }
+
+            try {
+                // Request accounts and chain ID concurrently
+                const [accounts, chainIdHex] = await Promise.all([
+                    window.ethereum.request({ method: 'eth_requestAccounts' }),
+                    window.ethereum.request({ method: 'eth_chainId' })
+                ]);
+                
+                updateUI(accounts[0], parseInt(chainIdHex, 16));
+                
+            } catch (error) {
+                console.error("Connection error:", error);
+                // Check if the error code indicates user rejection
+                if (error.code === 4001) {
+                     displayMessage("Connection failed: User rejected connection.", true);
+                } else {
+                     displayMessage(`Connection failed: ${error.message || "Unknown error."}`, true);
+                }
+                
+                updateUI(null, null);
+            }
+        };
+
+        /** Placeholder for Disconnect logic (MetaMask doesn't expose a disconnect method). */
+        const disconnectWallet = async () => {
+             playClickSound();
+             // In a real DApp, this would only clear local state as MetaMask doesn't have a public disconnect API
+             currentAccount = null;
+             updateUI(null, null);
+             displayMessage("Wallet state cleared. You must disconnect from your wallet application.", false);
+        };
+        
+        // Handle changes in accounts or network
+        if (typeof window.ethereum !== 'undefined') {
+            window.ethereum.on('accountsChanged', (accounts) => {
+                if (accounts.length > 0) {
+                    window.ethereum.request({ method: 'eth_chainId' }).then(chainIdHex => {
+                        updateUI(accounts[0], parseInt(chainIdHex, 16));
+                    });
+                } else {
+                    updateUI(null, null);
+                }
+            });
+            window.ethereum.on('chainChanged', (chainIdHex) => {
+                updateUI(currentAccount, parseInt(chainIdHex, 16));
+            });
+        }
+
+
+        // --- UI & Prediction Logic ---
+
+        /** Updates the percentage slider label with a +/- sign. */
+        function updateRangeLabel(value) {
+            const label = document.getElementById('percent-value');
+            const numericValue = parseInt(value);
+            label.textContent = `${numericValue > 0 ? '+' : ''}${numericValue}%`;
+
+            // Change color based on positive/negative prediction
+            label.style.color = numericValue > 0 ? 'var(--color-accent)' : 
+                                numericValue < 0 ? 'var(--color-primary)' : 
+                                'var(--color-secondary)';
+        }
+
+        /** Handles page navigation */
+        function navigateTo(pageId) {
+            const pages = document.querySelectorAll('.page-content');
+            pages.forEach(p => {
+                p.classList.add('hidden');
+            });
+            document.getElementById(`page-${pageId}`).classList.remove('hidden');
+            currentPage = pageId;
+            closeMenu();
+        }
+
+        /** Shows the "Coming Soon" animated popup. */
+        function showComingSoonPopup() {
+            playClickSound();
+            document.getElementById('popup-coming-soon').classList.remove('hidden');
+        }
+
+        /** Hides the "Coming Soon" animated popup. */
+        function hideComingSoonPopup() {
+            playClickSound();
+            document.getElementById('popup-coming-soon').classList.add('hidden');
+        }
+
+        /** Populates the coin dropdowns. */
+        function populateCoinSelectors() {
+            const memeSelect = document.getElementById('meme-coin-select');
+            const paymentSelect = document.getElementById('payment-coin-select');
+
+            MEME_COINS.forEach(coin => {
+                const option = document.createElement('option');
+                option.value = coin;
+                option.textContent = coin;
+                memeSelect.appendChild(option);
+            });
+
+            PAYMENT_TOKENS.forEach(token => {
+                const option = document.createElement('option');
+                option.value = token;
+                option.textContent = token;
+                paymentSelect.appendChild(option);
+            });
+        }
+
+        /** Toggles the visibility of the side menu. */
+        function toggleMenu() {
+            const menu = document.getElementById('menu-items');
+            menu.classList.toggle('open');
+            playClickSound();
+        }
+
+        /** Closes the side menu. */
+        function closeMenu() {
+            document.getElementById('menu-items').classList.remove('open');
+        }
+
+        /** Event Listeners Initialization */
+        document.addEventListener('DOMContentLoaded', () => {
+            // Initialize lucide icons
+            lucide.createIcons();
+
+            // Set up initial UI state
+            populateCoinSelectors();
+            updateRangeLabel(document.getElementById('prediction-range').value);
+
+            // Music Toggle Button
+            document.getElementById('music-toggle-btn').addEventListener('click', toggleMusic);
+
+            // Hamburger menu events
+            document.getElementById('menu-toggle').addEventListener('click', toggleMenu);
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    navigateTo(e.currentTarget.getAttribute('data-page'));
+                    playClickSound();
+                });
+            });
+
+            // Initial prediction duration selection
+            document.querySelectorAll('.time-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    // Reset all
+                    document.querySelectorAll('.time-btn').forEach(b => {
+                        b.classList.remove('bg-primary', 'ring-secondary');
+                        b.classList.add('bg-gray-700', 'ring-transparent');
+                    });
+                    // Set active
+                    e.currentTarget.classList.remove('bg-gray-700', 'ring-transparent');
+                    e.currentTarget.classList.add('bg-primary', 'ring-4', 'ring-secondary');
+                    playClickSound();
+                });
+            });
+
+            // SFX Volume Slider
+            document.getElementById('sfx-volume-slider').addEventListener('change', (e) => {
+                 updateSFXVolume(e.target.value);
+            });
+            updateSFXVolume(0.5); // Initial volume setup
+
+        });
+
+    </script>
+</body>
+</html>
